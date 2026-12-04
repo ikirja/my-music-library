@@ -2,6 +2,7 @@ package com.kirill.musiclibrary.ui.nav
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,10 @@ fun AdaptiveNavigationScaffold(
     } else {
         androidx.compose.material3.Scaffold(
             modifier = modifier.fillMaxSize(),
+            // Do not consume system-bar insets here: each screen's own TopAppBar handles the
+            // top inset and the NavigationBar handles the bottom, so nested scaffolds do not
+            // double-pad the content (which left a large empty gap at the top).
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 NavigationBar {
                     destinations.forEach { dest ->

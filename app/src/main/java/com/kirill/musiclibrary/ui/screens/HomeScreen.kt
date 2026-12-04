@@ -24,6 +24,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +41,7 @@ import com.kirill.musiclibrary.ui.LibraryContent
 import com.kirill.musiclibrary.ui.components.AssetCover
 import com.kirill.musiclibrary.ui.components.SectionTitle
 import com.kirill.musiclibrary.ui.components.StatChip
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +93,7 @@ fun HomeScreen(
                 }
                 item("usb") { UsbSummary(index.tracksByUsb.size, onOpenUsb) }
                 item("featured-title") { SectionTitle("Featured covers") }
-                item("featured") { FeaturedRow(index, onOpenAlbum) }
+                item("featured") { FeaturedRow(index, library.sourceHash, onOpenAlbum) }
             }
         }
     }
@@ -141,9 +147,21 @@ private fun UsbSummary(count: Int, onOpenUsb: () -> Unit) {
 }
 
 @Composable
-private fun FeaturedRow(index: LibraryIndex, onOpenAlbum: (String) -> Unit) {
-    val featured: List<Pair<Album, com.kirill.musiclibrary.domain.model.Artist>> =
-        index.allAlbums.filter { it.first.coverAsset != null }.take(16)
+private fun FeaturedRow(
+    index: LibraryIndex,
+    seedKey: String,
+    onOpenAlbum: (String) -> Unit,
+) {
+    val candidates: List<Pair<Album, com.kirill.musiclibrary.domain.model.Artist>> =
+        remember(seedKey) { index.allAlbums.filter { it.first.coverAsset != null } }
+    var featured by remember(seedKey) { mutableStateOf(candidates.shuffled().take(16)) }
+    // Rotate the visible selection periodically (and on each visit via the initial value).
+    LaunchedEffect(seedKey) {
+        while (true) {
+            delay(60_000)
+            featured = candidates.shuffled().take(16)
+        }
+    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

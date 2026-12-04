@@ -87,7 +87,7 @@ fun TrackDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
-                    LyricFooter(ref, source = null)
+                    LyricFooter(source = null)
                 } else {
                     val current = lyric!!
                     if (current.romaji) {
@@ -100,7 +100,7 @@ fun TrackDetailScreen(
                             modifier = Modifier.padding(16.dp),
                         )
                     }
-                    LyricFooter(ref, source = current.source)
+                    LyricFooter(source = current.source)
                 }
             }
         }
@@ -133,19 +133,24 @@ private fun LyricHeader(ref: TrackRef) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatChip(Format.duration(ref.track.durationSeconds))
+                StatChip(Format.size(ref.track.sizeBytes))
+                StatChip(Format.usb(ref.track.usb), emphasized = ref.track.usb != null)
+            }
         }
     }
 }
 
 @Composable
-private fun LyricFooter(ref: TrackRef, source: String?) {
+private fun LyricFooter(source: String?) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StatChip("Lyrics source: ${source ?: "unknown"}")
-        StatChip(Format.duration(ref.track.durationSeconds))
-        StatChip(Format.size(ref.track.sizeBytes))
-        StatChip(Format.usb(ref.track.usb), emphasized = ref.track.usb != null)
     }
 }
