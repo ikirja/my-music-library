@@ -3,42 +3,36 @@ package com.kirill.musiclibrary.data
 import com.google.common.truth.Truth.assertThat
 import com.kirill.musiclibrary.domain.model.Library
 import com.kirill.musiclibrary.domain.model.Lyric
-import java.io.File
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.junit.Test
 
 /**
- * Data-contract test over the *generated* assets shipped in the APK. Guards schema, counts,
- * referential integrity, and that every referenced cover asset exists on disk.
+ * Data-contract test over a representative `library.json`/`lyrics.json` pair (the schema is now
+ * produced by the Music project and fetched at runtime, so a bundled fixture stands in for the
+ * generated assets). Guards schema, counts, ids, referential integrity, USB uniqueness, and the
+ * ASCII cover-path convention.
  */
-class AssetContractTest {
+class LibraryJsonContractTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val assetsDir: File = sequenceOf(
-        File("src/main/assets/library"),
-        File("app/src/main/assets/library"),
-    ).firstOrNull { it.isDirectory }
-        ?: error("generated assets directory not found")
+    private fun resource(name: String): String =
+        checkNotNull(javaClass.getResourceAsStream("/$name")) { "missing test resource $name" }
+            .bufferedReader()
+            .readText()
 
-    private val library: Library by lazy {
-        json.decodeFromString<Library>(File(assetsDir, "library.json").readText())
-    }
-
+    private val library: Library by lazy { json.decodeFromString<Library>(resource("library.json")) }
     private val lyrics: Map<String, Lyric> by lazy {
-        json.decodeFromString<Map<String, Lyric>>(File(assetsDir, "lyrics.json").readText())
+        json.decodeFromString<Map<String, Lyric>>(resource("lyrics.json"))
     }
 
     @Test
     fun schemaIsValidAndNonEmpty() {
-        val counts = library.counts
-        assertThat(library.schemaVersion).isEqualTo(1)
+        assertThat(library.schemaVersion).isEqualTo(Catalogue.SUPPORTED_SCHEMA_VERSION)
         assertThat(library.sourceHash).startsWith("sha256:")
         assertThat(library.artists).isNotEmpty()
-        assertThat(counts.artists).isGreaterThan(0)
-        assertThat(counts.albums).isGreaterThan(0)
-        assertThat(counts.tracks).isGreaterThan(0)
+        assertThat(library.counts.tracks).isGreaterThan(0)
     }
 
     @Test
@@ -82,13 +76,12 @@ class AssetContractTest {
     }
 
     @Test
-    fun everyCoverAssetExists() {
+    fun coverAssetPathsUseAsciiRelativeNames() {
         var referenced = 0
         for (artist in library.artists) {
             for (album in artist.albums) {
                 val asset = album.coverAsset ?: continue
                 referenced++
-                assertThat(File(assetsDir, asset).isFile).isTrue()
                 assertThat(asset).matches("covers/[a-z0-9.-]+\\.(webp|jpg)")
             }
         }

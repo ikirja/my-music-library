@@ -7,24 +7,47 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Release signing is configured from a git-ignored keystore.properties at the repo root.
+// When the file is absent (fresh clone / CI), the release build falls back to unsigned.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
 android {
     namespace = "com.kirill.musiclibrary"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.kirill.musiclibrary"
+        applicationId = "ru.kirillmakeev.mymusiclibrary"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -43,6 +66,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -88,26 +112,3 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
-
-// Regenerate the app data (library.json, lyrics.json, covers/) from LIBRARY.html before every
-// variant build, so a fresh clone builds without committing generated assets. The generator
-// auto-discovers /home/kirill/Music/LIBRARY.html when present, else example/LIBRARY.html.
-// The interpreter is chosen from, in order: -Ppython=…, the MUSICLIB_PYTHON env var, a
-// `python=` key in local.properties (git-ignored — handy in Android Studio), then `python3`.
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
-}
-val generateLibraryAssets = tasks.register<Exec>("generateLibraryAssets") {
-    group = "build"
-    description = "Regenerate app data from LIBRARY.html (defaults to example/LIBRARY.html)"
-    workingDir = rootProject.projectDir
-    val python = (project.findProperty("python") as String?)
-        ?: System.getenv("MUSICLIB_PYTHON")
-        ?: localProperties.getProperty("python")
-        ?: "python3"
-    commandLine(python, ".kilo/skills/update-library/generate_library.py")
-}
-
-tasks.named("preBuild").configure { dependsOn(generateLibraryAssets) }
-

@@ -18,7 +18,7 @@ fun LibraryContent(
     val state by viewModel.libraryState.collectAsStateWithLifecycle()
     when (val s = state) {
         is LibraryUiState.Loading -> LoadingState()
-        is LibraryUiState.Error -> ErrorState(s.message)
+        is LibraryUiState.Error -> ErrorState(s.message, onRetry = viewModel::refreshLibrary)
         is LibraryUiState.Ready -> content(s.library, s.index)
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -64,6 +65,7 @@ fun CenteredMessage(
     title: String,
     body: String? = null,
     modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(32.dp),
@@ -80,6 +82,9 @@ fun CenteredMessage(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+        if (action != null) {
+            Box(modifier = Modifier.padding(top = 16.dp)) { action() }
+        }
     }
 }
 
@@ -91,6 +96,14 @@ fun LoadingState(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ErrorState(message: String, modifier: Modifier = Modifier) {
-    CenteredMessage(title = "Something went wrong", body = message, modifier = modifier)
+fun ErrorState(
+    message: String,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+) {
+    CenteredMessage(title = "Something went wrong", body = message, modifier = modifier) {
+        if (onRetry != null) {
+            Button(onClick = onRetry) { Text("Retry") }
+        }
+    }
 }

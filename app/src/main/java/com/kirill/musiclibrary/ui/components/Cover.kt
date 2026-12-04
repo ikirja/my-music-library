@@ -1,10 +1,11 @@
 package com.kirill.musiclibrary.ui.components
 
-import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,14 +23,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.kirill.musiclibrary.data.CoverStore
 import com.kirill.musiclibrary.domain.Format
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** Provides the [CoverStore] to the composition; set once in `MainActivity`. */
+val LocalCoverStore = staticCompositionLocalOf<CoverStore> {
+    error("CoverStore not provided")
+}
 
 /** Small in-memory bitmap cache keyed by asset path + decode size. */
 private object CoverCache {
@@ -39,24 +44,22 @@ private object CoverCache {
     }
 }
 
-private fun loadAssetBitmap(context: Context, path: String, targetPx: Int): ImageBitmap? = try {
+private fun decodeSampled(bytes: ByteArray, targetPx: Int): ImageBitmap? = try {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     val longest = maxOf(bounds.outWidth, bounds.outHeight)
     var sample = 1
     while (longest / sample > targetPx * 2) sample *= 2
     val decode = BitmapFactory.Options().apply { inSampleSize = sample }
-    context.assets.open(path).use { stream ->
-        BitmapFactory.decodeStream(stream, null, decode)?.asImageBitmap()
-    }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decode)?.asImageBitmap()
 } catch (_: Exception) {
     null
 }
 
 /**
- * Displays an album cover from a packaged asset, falling back to the deterministic gradient +
- * initials placeholder when no art exists (or the asset fails to load). The loader replaces
- * Coil for this offline, asset-only use case: no network and no extra dependency.
+ * Displays an album cover from the local cache or the remote catalogue (via [CoverStore]),
+ * falling back to the deterministic gradient + initials placeholder when no art exists or the
+ * asset cannot be loaded.
  */
 @Composable
 fun AssetCover(
@@ -70,13 +73,15 @@ fun AssetCover(
         CoverPlaceholder(title, modifier, contentDescription)
         return
     }
-    val context = LocalContext.current
+    val coverStore = LocalCoverStore.current
     val key = "$coverAsset@$targetPx"
     var bitmap by remember(key) { mutableStateOf(CoverCache.get(key)) }
     LaunchedEffect(key) {
         if (bitmap == null) {
             bitmap = withContext(Dispatchers.IO) {
-                loadAssetBitmap(context, "library/$coverAsset", targetPx)?.also { CoverCache.put(key, it) }
+                coverStore.loadBytes(coverAsset)
+                    ?.let { decodeSampled(it, targetPx) }
+                    ?.also { CoverCache.put(key, it) }
             }
         }
     }
