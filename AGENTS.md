@@ -4,52 +4,62 @@ Instructions for agents working in this repository. Read this before making chan
 
 ## What this project is
 
-A native, offline, read-only **Android** app (Kotlin + Jetpack Compose, Material 3) that
-presents the entire contents of a local music catalogue `LIBRARY.html` (artists, albums,
-tracks, USB play position, lyrics, statistics) shipped as static assets inside the APK.
-There is **no backend, no network, and no runtime dependency on the Music folder.**
+A native, read-only **Android** app (Kotlin + Jetpack Compose, Material 3) that presents a music
+catalogue — artists, albums, tracks, USB play position, lyrics, statistics. The catalogue is
+**fetched at runtime** from a public S3 bucket and **cached locally**; the app is fully usable
+offline once the catalogue has been downloaded. There is no backend owned by this repo.
 
-The app data under `app/src/main/assets/library/` is **generated at build time** from
-`LIBRARY.html` and is **git-ignored** — it is never committed. A small self-contained
-`example/LIBRARY.html` is bundled so a fresh clone builds without the Music tree.
+The catalogue artifacts (`library.json`, `lyrics.json`, `covers/<albumId>.webp`) and the
+human-facing `LIBRARY.html` are **generated and uploaded by the separate Music project**. This
+repo no longer generates data and does not bundle a catalogue.
 
-See `plans/PLAN.md` for the full design and `README.md` for the feature overview.
+See `plans/PLAN.md` (v1.0.0 offline design, historical), the v1.1.0 plan (in the global Kilo
+plans folder), and `README.md` for the feature overview.
 
 ## Repository layout
 
 ```
 .                              # Gradle root (Kotlin DSL + version catalog)
 ├─ app/                        # single Android module
-│  └─ src/main/assets/library/ # GENERATED app data (git-ignored) — do not hand-edit
-├─ example/LIBRARY.html        # tiny example source of truth (used when no real one)
-├─ .kilo/skills/update-library/# generator skill (SKILL.md + generate_library.py + tests/)
-├─ plans/PLAN.md               # source plan (read-only reference)
-└─ scripts/pre-commit.sh       # the pre-commit command
+│  └─ src/main/java/com/kirill/musiclibrary/
+│     ├─ data/                 # LibraryApi/HttpLibraryApi, LibraryCache, CoverStore,
+│     │                        # RemoteLibraryRepository, SettingsRepository
+│     ├─ domain/               # pure models, Format, LibraryIndex, use cases
+│     └─ ui/                   # theme, adaptive nav, screens, components
+├─ plans/PLAN.md               # v1.0.0 source plan (read-only reference)
+├─ scripts/pre-commit.sh       # the pre-commit command
+└─ keystore.properties         # release signing (git-ignored; optional)
 ```
 
-## Source of truth
+## Remote catalogue
 
-`/home/kirill/Music/LIBRARY.html` is the **read-only** source of truth for library data; the
-bundled `example/LIBRARY.html` is the fallback. The app never reads either at runtime. The
-generator auto-discovers the source (flags → `MUSIC_LIBRARY`/`MUSIC_SOURCE` env → the real
-Music tree → the example). To refresh app data, run the `update-library` skill or let the
-build generate it; never edit `app/src/main/assets/library/**` by hand.
+- Base URL and paths live in `data/Catalogue.kt`
+  (`https://s3.ru1.storage.beget.cloud/b2dcc7566caf-my-music-library`).
+- The app reads `library.json` (tree + meta), lazily reads `lyrics.json`, and fetches
+  `covers/<albumId>.webp` on demand.
+- `library.json.sourceHash` drives change detection; `schemaVersion` guards compatibility.
+- The HTTP transport is `HttpURLConnection` (no third-party HTTP/image dependency).
+- Refresh is **foreground-only, every 1 hour** (launch check + an in-app loop) plus a manual
+  **Settings → Update library** button. There is no WorkManager / background worker.
+- Cache lives under `filesDir/catalogue/`; writes are atomic (temp + rename).
 
 ## Build & test commands
 
-- Build debug: `./gradlew :app:assembleDebug` (runs `generateLibraryAssets` before `preBuild`)
-- Compile unit tests: `./gradlew :app:testDebugUnitTest`
-- **Pre-commit (definition):** `./scripts/pre-commit.sh`
-  It runs, in order:
-  1. the generator's Python unit tests (`python3 -m unittest`),
-  2. the data generator (so the Android tests have assets), and
-  3. `./gradlew :app:testDebugUnitTest`.
-  All must be green before any commit.
+- Build debug: `./gradlew :app:assembleDebug`
+- Unit tests: `./gradlew :app:testDebugUnitTest`
+- **Pre-commit (definition):** `./scripts/pre-commit.sh` — runs `:app:testDebugUnitTest`.
 - Instrumented UI tests (`./gradlew :app:connectedDebugAndroidTest`) require a device/emulator
-  and are run manually; they are not part of pre-commit.
+  and are run manually; they seed a fixture catalogue into the cache and make no network calls.
 
-A JDK 17+ is required. The Android SDK path lives in `local.properties` (git-ignored). Python
-3.10+ is required for the generator; use `-Ppython=/path/to/python` (Pillow recommended).
+A JDK 17–21 is required. The Android SDK path lives in `local.properties` (git-ignored).
+
+## Release & signing
+
+- Release signing is read from a git-ignored `keystore.properties` at the repo root
+  (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without it, `assembleRelease`
+  produces an **unsigned** APK.
+- Tags use the `vX.Y.Z` form (`v1.0.0`, `v1.1.0`). The signed release APK is attached to the
+  GitHub release; the project's F-Droid repo consumes it.
 
 ## Commit style
 
@@ -61,22 +71,10 @@ change per commit. **Never push** unless explicitly asked.
 
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/) and Semantic
 Versioning. Add notable **user-facing** changes to the `[Unreleased]` section under
-`Added` / `Changed` / `Fixed` / `Removed`. Entries in English. The release version is
-`1.0.0`.
+`Added` / `Changed` / `Fixed` / `Removed`. Entries in English.
 
 ## Never commit
 
-- `TEMP.md` / `TEMP_*.md` — developer-only decision logs. They are git-ignored and must
-  stay untracked.
-- `app/src/main/assets/library/**` — generated app data; git-ignored, produced at build time.
-- `local.properties`, `.gradle/`, `build/`, `.idea/`, `.kotlin/`, `__pycache__/`, any secrets
-  or keystores.
-
-## Generated data rules
-
-- Regenerate with the skill or the build; the generator hashes `LIBRARY.html` and
-  short-circuits when unchanged (`--force` overrides).
-- Asset **filenames** must be ASCII (album ids); data **values** keep UTF-8
-  (Cyrillic/CJK). The whole pipeline is UTF-8 end to end.
-- The generator must never write to the Music tree and must never write outside `--out`.
-- The generated assets are **not committed**; do not add them to git.
+- `TEMP.md` / `TEMP_*.md` — developer-only decision logs (git-ignored).
+- `keystore.properties`, `*.jks`, `*.keystore`, `release/`, `*.apk`, `*.aab` — signing/output.
+- `local.properties`, `.gradle/`, `build/`, `.idea/`, `.kotlin/`, any secrets or keystores.

@@ -2,17 +2,10 @@
 TEMP.md
 TEMP_*.md
 
-# Generated app data — produced at build time from LIBRARY.html (see README.md)
-app/src/main/assets/library/
-
 # Gradle
 .gradle/
 build/
 gradle/wrapper/gradle-wrapper.jar.sha256
-
-# Python
-__pycache__/
-*.pyc
 
 # Android / IDE
 local.properties
@@ -23,6 +16,14 @@ captures/
 .idea/
 .kotlin/
 .vscode/
+
+# Release signing — never committed
+keystore.properties
+*.jks
+*.keystore
+release/
+*.apk
+*.aab
 
 # OS
 .DS_Store

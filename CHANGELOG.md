@@ -6,7 +6,42 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
+### Added
+
+- The catalogue is now **fetched from a public S3 bucket at runtime** (`library.json`,
+  `lyrics.json`, `covers/<albumId>.webp`) and **cached locally**, so the app updates without a
+  new APK and works offline once downloaded.
+- Automatic **foreground refresh every hour** (launch check + an in-app loop) plus a manual
+  **Settings → Update library** button with live status.
+- Cache-first startup with a clear **"Catalogue not downloaded yet"** Retry state on first run
+  without a connection.
+- Release **signing** support via a git-ignored `keystore.properties` (unsigned fallback when
+  absent).
+
+### Changed
+
+- Lyrics view: duration, size, and USB position moved to the **top** (under the artist — album —
+  year line); the footer now shows only the lyrics source.
+- Home **featured covers** now rotate randomly.
+- Tightened the app header (removed the extra top inset from the nested navigation scaffold).
+- Application id is now **`ru.kirillmakeev.mymusiclibrary`**; version is **1.1.0**.
+- Lyrics are downloaded lazily and re-fetched when the catalogue changes; cover art is fetched
+  on demand and cached on disk.
+
+### Removed
+
+- The build-time data generator (`update-library` skill, `generateLibraryAssets` Gradle task),
+  the bundled `example/LIBRARY.html`, and the packaged `assets/library/` data — generation and
+  upload are now owned by the Music project.
+
+### Fixed
+
+- First-run error state now offers a Retry action.
+
 ## [1.0.0] - 2026-10-10
+
 
 ### Added
 

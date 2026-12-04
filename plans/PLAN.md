@@ -7,6 +7,12 @@ Source of truth: `/home/kirill/Music/LIBRARY.html` (read-only)
 > (e.g. §6.1, milestone M1), the shipped implementation deviates deliberately: app data is
 > **generated at build time** and is **git-ignored**. A bundled `example/LIBRARY.html` lets a
 > fresh clone build without the Music tree. See `README.md`, `AGENTS.md`, and `CHANGELOG.md`.
+>
+> **Superseded (2026-12-04, v1.1.0).** The build-time generator has been retired. The catalogue
+> is now fetched at runtime from a public S3 bucket and cached locally; generation/upload is
+> owned by the Music project. See the v1.1.0 plan in the global Kilo plans folder and
+> `README.md`/`AGENTS.md` for the current design. This file documents the original v1.0.0
+> offline design and is kept for historical reference.
 
 ---
 
